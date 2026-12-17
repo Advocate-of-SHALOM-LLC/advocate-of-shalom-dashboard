@@ -24,7 +24,7 @@ export interface MonthToDate {
 }
 
 export interface WebTeam {
-  note: { month: string; summary: string; recommendations: string; publishedAt: string | null } | null;
+  /** YYYY-MM-DD of the next maintenance day, if one is on the calendar. */
   nextVisit: string | null;
 }
 
@@ -52,7 +52,7 @@ export function useOverview() {
   const lighthouse = ref<LighthouseCheck | null>(null);
   const healthState = ref<'loading' | 'ready' | 'error'>('loading');
   const webTeam = ref<WebTeam | null>(null);
-  const webTeamState = ref<'loading' | 'ready' | 'error'>('loading');
+  const webTeamState = ref<'loading' | 'ready' | 'error' | 'none'>('loading');
   const charges = ref<PendingCharge[]>([]);
   const chargesLoaded = ref(!config.billing);
 
@@ -87,8 +87,8 @@ export function useOverview() {
         .catch(() => (healthState.value = 'error')),
       json('web-team')
         .then((d) => {
-          webTeam.value = d.configured === false ? { note: null, nextVisit: null } : (d as WebTeam);
-          webTeamState.value = 'ready';
+          webTeam.value = d?.configured ? (d as WebTeam) : null;
+          webTeamState.value = d?.configured ? 'ready' : 'none';
         })
         .catch(() => (webTeamState.value = 'error')),
       config.billing
