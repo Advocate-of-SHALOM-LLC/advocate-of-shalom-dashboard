@@ -2,7 +2,7 @@ import type { DashboardConfig } from '@/types/dashboard';
 
 const config: DashboardConfig = {
   "clientId": "4b53fb97fe44cde2b9e8fdea99e36b0b",
-  "clientName": "Advocate Of SHALOM",
+  "clientName": "Advocate of SHALOM",
   "clientDomain": "advocateofshalom.com",
   "clientEmail": "elyse@advocateofshalom.com",
   "clientContactName": "Elyse",
