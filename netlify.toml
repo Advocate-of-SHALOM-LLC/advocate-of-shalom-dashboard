@@ -5,6 +5,27 @@
 [functions]
   directory = "netlify/functions"
 
+# The dashboard is private: nothing on it should be indexed or framed, and
+# only its own scripts may run. External origins allowed:
+#   - Auth0 (sign-in, and its hidden frame for renewing a session)
+#   - Simple Analytics (the page-view script and its queue)
+#   - any https image, for the signed-in person's profile picture
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://scripts.simpleanalyticscdn.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://advocate-of-shalom.us.auth0.com https://queue.simpleanalyticscdn.com; frame-src https://advocate-of-shalom.us.auth0.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

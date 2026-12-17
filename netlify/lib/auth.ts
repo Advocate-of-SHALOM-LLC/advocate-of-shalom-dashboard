@@ -1,3 +1,5 @@
+import config from '../../src/config/dashboard';
+
 /**
  * Who is calling, verified with Auth0 rather than taken on trust.
  *
@@ -7,9 +9,9 @@
  * locally — so it is presented to Auth0's /userinfo endpoint, which answers
  * only for a token it issued and has not expired.
  *
- * ALLOWED_EMAILS narrows this further to named people: a comma-separated list
- * of addresses and/or `@domain.com` entries. Without it, any account in the
- * Auth0 tenant is let in, which is only safe while sign-ups are disabled there.
+ * Being signed in isn't enough: only the people in config.dashboardAccess are
+ * let in. The list is in code, not an env var, so a missing setting can't open
+ * the dashboard to every account Auth0 accepts. An empty list lets no one in.
  */
 
 export interface DashboardUser {
@@ -46,16 +48,10 @@ const CACHE_MS = 5 * 60 * 1000;
 const verified = new Map<string, { user: UserInfo; expires: number }>();
 
 function isAllowed(user: UserInfo): boolean {
-  const rules = (process.env.ALLOWED_EMAILS ?? '')
-    .split(',')
-    .map((r) => r.trim().toLowerCase())
-    .filter(Boolean);
-  if (!rules.length) return true;
-
   const email = user.email?.toLowerCase();
   // An unverified address proves nothing about who owns it.
   if (!email || user.email_verified === false) return false;
-  return rules.some((rule) => (rule.startsWith('@') ? email.endsWith(rule) : email === rule));
+  return config.dashboardAccess.some((allowed) => allowed.toLowerCase() === email);
 }
 
 async function lookUp(token: string): Promise<UserInfo | null> {

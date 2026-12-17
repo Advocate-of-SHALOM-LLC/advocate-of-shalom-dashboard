@@ -1,6 +1,6 @@
-import type { Client } from '@libsql/client/web';
 import config from '../../src/config/dashboard';
 import { googleAccessToken, googleCredentials } from './google';
+import { pipeline } from './pipeline';
 
 /**
  * Google Lighthouse scores for the live site, through the PageSpeed Insights API.
@@ -139,42 +139,26 @@ export async function runLighthouse(strategies: Strategy[] = ['mobile', 'desktop
   }
 }
 
-export async function saveLighthouse(db: Client, check: LighthouseCheck): Promise<void> {
-  await db.execute({
-    sql: `INSERT INTO site_checks (client_id, kind, data, checked_at) VALUES (?, 'lighthouse', ?, ?)`,
-    args: [config.clientId, JSON.stringify(check), check.checkedAt.slice(0, 19).replace('T', ' ')],
-  });
-}
-
-/** The earliest check taken between two dates (YYYY-MM-DD, inclusive), or null. */
-export async function firstLighthouse(db: Client, from: string, to: string): Promise<LighthouseCheck | null> {
-  return (await firstLighthouseRow(db, from, to))?.check ?? null;
-}
-
-/** As firstLighthouse, with the row id so a partial test can be completed. */
-export async function firstLighthouseRow(
-  db: Client,
-  from: string,
-  to: string
-): Promise<{ id: string; check: LighthouseCheck } | null> {
-  const row = (
-    await db.execute({
-      sql: `SELECT id, data FROM site_checks
-             WHERE client_id = ? AND kind = 'lighthouse' AND checked_at >= ? AND checked_at < date(?, '+1 day')
-             ORDER BY checked_at ASC LIMIT 1`,
-      args: [config.clientId, from, to],
-    })
-  ).rows[0];
-  return row ? { id: String(row.id), check: JSON.parse(String(row.data)) as LighthouseCheck } : null;
+/**
+ * Stored in the agency database through the Pipeline (client-site-data).
+ * `savedAt` is when the row was made; the check keeps its own `checkedAt`,
+ * which differs when a later run filled in a device the first one missed.
+ */
+export async function saveLighthouse(check: LighthouseCheck, savedAt = check.checkedAt): Promise<void> {
+  await pipeline('client-site-data?resource=lighthouse', { method: 'POST', body: { checkedAt: savedAt, data: check } });
 }
 
 /**
- * Adds a device that was missing from a month's first test. The test keeps
- * its original date, so it is still the month's "first" one.
+ * The check a month's report shows, taken between two dates (YYYY-MM-DD,
+ * inclusive): the earliest with both phone and computer, else the earliest.
+ * Null when there is none.
  */
-export async function completeLighthouse(db: Client, id: string, check: LighthouseCheck): Promise<void> {
-  await db.execute({
-    sql: `UPDATE site_checks SET data = ? WHERE id = ? AND client_id = ? AND kind = 'lighthouse'`,
-    args: [JSON.stringify(check), id, config.clientId],
-  });
+export async function firstLighthouse(from: string, to: string): Promise<LighthouseCheck | null> {
+  const params = new URLSearchParams({ resource: 'lighthouse', from, to });
+  return (await pipeline<{ lighthouse: LighthouseCheck | null }>(`client-site-data?${params}`)).lighthouse;
+}
+
+/** The most recent check, for the overview. */
+export async function latestLighthouse(): Promise<LighthouseCheck | null> {
+  return (await pipeline<{ lighthouse: LighthouseCheck | null }>('client-site-data?resource=lighthouse')).lighthouse;
 }

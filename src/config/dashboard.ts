@@ -2,7 +2,7 @@ import type { DashboardConfig } from '@/types/dashboard';
 
 const config: DashboardConfig = {
   "clientId": "4b53fb97fe44cde2b9e8fdea99e36b0b",
-  "clientName": "Advocate Of Shalom",
+  "clientName": "Advocate Of SHALOM",
   "clientDomain": "advocateofshalom.com",
   "clientEmail": "elyse@advocateofshalom.com",
   "clientContactName": "Elyse",
@@ -62,6 +62,7 @@ const config: DashboardConfig = {
     { "kind": "contact", "singular": "contact message", "plural": "contact messages", "tone": "primary" }
   ],
   "submissionsSince": "2026-11",
+  "dashboardAccess": ["elyse@advocateofshalom.com", "eric@ericphiferllc.com"],
   "privateDataAccess": ["elyse@advocateofshalom.com", "eric@ericphiferllc.com"],
   "billing": {
     "stripeCustomerId": "cus_UVmyRmEDdIrC1H",

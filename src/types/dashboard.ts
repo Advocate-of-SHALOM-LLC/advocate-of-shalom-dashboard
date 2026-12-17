@@ -129,6 +129,11 @@ export interface DashboardConfig {
    */
   submissionsSince?: string;
   /**
+   * The only sign-ins let into the dashboard at all. Enforced by every server
+   * function (netlify/lib/auth.ts); an empty list lets no one in.
+   */
+  dashboardAccess: string[];
+  /**
    * The only sign-ins that can open the client's private business records
    * (client records, P&L). Enforced by the server functions; the menu also
    * hides those pages from anyone else.

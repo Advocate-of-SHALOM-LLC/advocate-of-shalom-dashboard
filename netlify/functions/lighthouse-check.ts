@@ -1,12 +1,5 @@
-import { tursoClient } from '../lib/turso';
-import {
-  completeLighthouse,
-  firstLighthouseRow,
-  lighthouseConfigured,
-  runLighthouse,
-  saveLighthouse,
-  type Strategy,
-} from '../lib/lighthouse';
+import { pipelineConfigured } from '../lib/pipeline';
+import { firstLighthouse, lighthouseConfigured, runLighthouse, saveLighthouse, type Strategy } from '../lib/lighthouse';
 import { currentMonth, monthBounds } from '../lib/report';
 
 /**
@@ -16,8 +9,8 @@ import { currentMonth, monthBounds } from '../lib/report';
  *
  * Runs daily from the 2nd and stops once the month has a test on both phone
  * and computer. Google's test occasionally fails to load a page; a device
- * that didn't finish is added to the same test on a later run, which keeps
- * its original date (OVERVIEW-STANDARD.md, 6.1).
+ * that didn't finish is tested on a later run and saved together with the one
+ * that did, under the original date (OVERVIEW-STANDARD.md, 6.1).
  *
  * Separate from the report on purpose: each test can take most of the time a
  * scheduled function is allowed. Scheduled functions run only on the
@@ -28,12 +21,11 @@ export default async () => {
     console.log('Lighthouse check skipped: no PSI_API_KEY / GOOGLE_PAGESPEED_API_KEY or Google service account.');
     return new Response('not configured');
   }
-  const db = tursoClient();
-  if (!db) return new Response('database not configured', { status: 500 });
+  if (!pipelineConfigured()) return new Response('Pipeline connection not configured', { status: 500 });
 
   const { start, end } = monthBounds(currentMonth());
-  const existing = await firstLighthouseRow(db, start, end);
-  const missing = (['mobile', 'desktop'] as Strategy[]).filter((s) => !existing?.check[s]);
+  const existing = await firstLighthouse(start, end);
+  const missing = (['mobile', 'desktop'] as Strategy[]).filter((s) => !existing?.[s]);
   if (!missing.length) {
     console.log(`Lighthouse ${start.slice(0, 7)}: already tested; nothing to do.`);
     return new Response('done');
@@ -44,18 +36,18 @@ export default async () => {
 
   // A test takes most of a minute, and a scheduled function can occasionally
   // be started twice at once (Nov 2 2026 saved two tests 11s apart). Look
-  // again before saving, so a run that finished first is completed, not
-  // duplicated.
-  const latest = (await firstLighthouseRow(db, start, end)) ?? existing;
-  if (latest) {
-    await completeLighthouse(db, latest.id, {
-      ...latest.check,
-      mobile: latest.check.mobile ?? check.mobile,
-      desktop: latest.check.desktop ?? check.desktop,
-    });
-  } else {
-    await saveLighthouse(db, check);
+  // again before saving, so a run that finished first isn't duplicated.
+  const latest = (await firstLighthouse(start, end)) ?? existing;
+  const complete = {
+    ...(latest ?? check),
+    mobile: latest?.mobile ?? check.mobile,
+    desktop: latest?.desktop ?? check.desktop,
+  };
+  if (latest && complete.mobile === latest.mobile && complete.desktop === latest.desktop) {
+    console.log(`Lighthouse ${start.slice(0, 7)}: another run saved it first; nothing to add.`);
+    return new Response('done');
   }
+  await saveLighthouse(complete, check.checkedAt);
   console.log(`Lighthouse: mobile ${check.mobile?.scores.performance ?? '—'}, desktop ${check.desktop?.scores.performance ?? '—'}`);
   return new Response('saved');
 };
